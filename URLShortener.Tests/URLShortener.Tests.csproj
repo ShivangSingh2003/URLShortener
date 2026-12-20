@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\URLShortener\URLShortener.Api.csproj" />
+    <ProjectReference Include="..\URLShortener.Api\URLShortener.Api.csproj" />
     <ProjectReference Include="..\URLShortener.Application\URLShortener.Application.csproj" />
   </ItemGroup>
 
