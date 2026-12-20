@@ -1,0 +1,48 @@
+
+using Scalar.AspNetCore;
+using URLShortener.Application;
+using URLShortener.Controllers;
+using URLShortener.Infrastructure;
+
+namespace URLShortener
+{
+    public class Program
+    {
+        public static void Main(string[] args)
+        {
+            var builder = WebApplication.CreateBuilder(args);
+
+            // Add services to the container.
+
+            builder.Services.AddControllers();
+            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+            builder.Services.AddOpenApi();
+            var workerIdRaw = builder.Configuration["WORKER_ID"] ?? throw new InvalidOperationException("WORKER_ID is not set.");
+            if (!int.TryParse(workerIdRaw, out var workerId))
+                throw new InvalidOperationException($"WORKER_ID '{workerIdRaw}' is not a number.");
+            //epoch time is set to 2026-12-19T00:00:00Z. 
+            var epoch = new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero);
+
+            builder.Services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(workerId, epoch));
+
+            var app = builder.Build();
+
+            // Configure the HTTP request pipeline.
+            if (app.Environment.IsDevelopment())
+            {
+                app.MapOpenApi();
+                app.MapScalarApiReference();
+
+            }
+
+            app.UseHttpsRedirection();
+
+            app.UseAuthorization();
+
+
+            app.MapControllers();
+
+            app.Run();
+        }
+    }
+}
