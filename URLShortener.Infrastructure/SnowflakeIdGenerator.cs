@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using URLShortener.Application;
+using URLShortener.Application.Interfaces;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace URLShortener.Infrastructure

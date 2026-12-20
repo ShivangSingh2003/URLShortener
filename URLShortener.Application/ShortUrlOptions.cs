@@ -4,8 +4,8 @@ using System.Text;
 
 namespace URLShortener.Application
 {
-    public interface IIdGenerator
+    public class ShortUrlOptions
     {
-        public long GenerateNextId();
+        public string BaseUrl { get; set; } = string.Empty;
     }
 }

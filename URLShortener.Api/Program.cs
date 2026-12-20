@@ -2,8 +2,11 @@
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using URLShortener.Application;
+using URLShortener.Application.Interfaces;
+using URLShortener.Application.Services;
 using URLShortener.Infrastructure;
 using URLShortener.Infrastructure.Persistence.Context;
+using URLShortener.Infrastructure.Persistence.Repositories;
 
 namespace URLShortener.Api
 {
@@ -25,6 +28,10 @@ namespace URLShortener.Api
             var epoch = new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero);
 
             builder.Services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(workerId, epoch));
+            builder.Services.AddScoped<IUrlService, UrlService>();
+            builder.Services.AddScoped<IUrlRepository, UrlRepository>();
+            // Configure Base Address
+            builder.Services.Configure<ShortUrlOptions>(builder.Configuration.GetSection("ShortUrl"));
             builder.Services.AddDbContext<AppDbContext>(options =>
             {
                 var connectionString = builder.Configuration.GetConnectionString("postgres");
