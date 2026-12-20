@@ -1,7 +1,6 @@
 
 using Scalar.AspNetCore;
 using URLShortener.Application;
-using URLShortener.Controllers;
 using URLShortener.Infrastructure;
 
 namespace URLShortener
