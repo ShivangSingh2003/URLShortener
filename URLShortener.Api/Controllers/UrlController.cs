@@ -25,15 +25,33 @@ namespace URLShortener.Api.Controllers
         }
 
         [HttpGet("{shortCode}")]
-        public async Task<IActionResult> RedirectToLongUrl(
-        string shortCode, CancellationToken cancellationToken)
+        public async Task<IActionResult> RedirectToLongUrl(string shortCode, CancellationToken cancellationToken)
         {
-            var longUrl = await urlService.ResolveAsync(shortCode, cancellationToken);
+            var referrer = Request.Headers["Referer"].ToString();
+            var userAgent = Request.Headers["User-Agent"].ToString();
+            RedirectRequest redirectRequest = new RedirectRequest
+            {
+                ShortCode = shortCode,
+                Referrer = string.IsNullOrWhiteSpace(referrer) ? null : referrer,
+                UserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent
+            };
+            var longUrl = await urlService.ResolveAsync(redirectRequest, cancellationToken);
             if(string.IsNullOrEmpty(longUrl))
             {
                 return NotFound();
             }
             return Redirect(longUrl);
+        }
+
+        [HttpGet("api/{shortCode}/analytics")]
+        public async Task<IActionResult> GetUrlAnalytics(string shortCode, CancellationToken cancellationToken)
+        {
+            var urlAnalytics = await urlService.GetUrlAnalyticsAsync(shortCode, cancellationToken);
+            if (urlAnalytics == null)
+            {
+                return NotFound();
+            }
+            return Ok(urlAnalytics);
         }
     }
 }

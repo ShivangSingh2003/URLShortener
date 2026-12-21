@@ -8,7 +8,7 @@ namespace URLShortener.Domain.Models
     {
         public long Id { get; set; }
         public required long UrlId { get; set; }
-        public required Url Url { get; set; }
+        public Url Url { get; set; } = null!;
         public string? UserAgent { get; set; }
         public string? Referrer { get; set; }
         public required DateTime ClickedAt { get; set; }

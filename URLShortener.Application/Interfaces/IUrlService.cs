@@ -9,6 +9,7 @@ namespace URLShortener.Application.Interfaces
     public interface IUrlService
     {
         Task<CreateShortUrlResponse> CreateAsync(CreateShortUrlRequest request, CancellationToken cancellationToken = default);
-        Task<string?> ResolveAsync(string shortCode, CancellationToken cancellationToken = default);
+        Task<string?> ResolveAsync(RedirectRequest request, CancellationToken cancellationToken = default);
+        Task<UrlAnalyticsResponse?> GetUrlAnalyticsAsync(string shortCode, CancellationToken cancellationToken = default);
     }
 }

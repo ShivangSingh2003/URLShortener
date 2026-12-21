@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using URLShortener.Application.DTOs;
 using URLShortener.Application.Interfaces;
 using URLShortener.Domain.Models;
 using URLShortener.Infrastructure.Persistence.Context;
@@ -24,6 +25,49 @@ namespace URLShortener.Infrastructure.Persistence.Repositories
             return await _context.Urls
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.ShortCode == shortCode, cancellationToken);
+        }
+
+        public async Task<List<ReferrerAnalytics>> GetReferrerAnalyticsAsync(string shortCode, CancellationToken cancellationToken = default)
+        {
+            return await _context.Analytics
+                .Where(a => a.Url.ShortCode == shortCode)
+                .GroupBy(a => a.Referrer)
+                .Select(g => new ReferrerAnalytics
+                {
+                    Referrer = g.Key ?? "Direct / unknown",
+                    TotalClicksForReferrer = g.Count()
+                })
+                .OrderByDescending(r => r.TotalClicksForReferrer)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<List<DateAnalytics>> GetDateAnalyticsAsync(string shortCode, CancellationToken cancellationToken = default)
+        {
+            var groupedAnalytics = await _context.Analytics
+                .Where(a => a.Url.ShortCode == shortCode)
+                .GroupBy(a => a.ClickedAt.Date)
+                .OrderBy(a => a.Key)
+                .Select(g => new
+                {
+                    Date = g.Key,
+                    TotalClicksForDate = g.Count()
+                })
+                .ToListAsync(cancellationToken);
+
+            return groupedAnalytics
+                .Select(g => new DateAnalytics
+                {
+                    Date = DateOnly.FromDateTime(g.Date),
+                    TotalClicksForDate = g.TotalClicksForDate
+                })
+                .ToList();
+        }
+
+        public async Task AddAnalyticsAsync(Analytic analytics, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(analytics);
+            await _context.Analytics.AddAsync(analytics, cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
         }
     }
 }

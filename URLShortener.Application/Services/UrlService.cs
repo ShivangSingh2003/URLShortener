@@ -43,10 +43,44 @@ namespace URLShortener.Application.Services
             return response;
         }
 
-        public async Task<string?> ResolveAsync(string shortCode, CancellationToken cancellationToken = default)
+        public async Task<UrlAnalyticsResponse?> GetUrlAnalyticsAsync(string shortCode, CancellationToken cancellationToken = default)
         {
-            ArgumentException.ThrowIfNullOrEmpty(shortCode, nameof(shortCode));
-            Url? urlRecord = await urlRepository.GetUrlByShortCodeAsync(shortCode, cancellationToken);
+            var urlRecord = await urlRepository.GetUrlByShortCodeAsync(shortCode, cancellationToken);
+            if(urlRecord == null)
+            {
+                return null;
+            }
+            var referrersInfo = await urlRepository.GetReferrerAnalyticsAsync(shortCode, cancellationToken);
+            var clicksOverTime = await urlRepository.GetDateAnalyticsAsync(shortCode, cancellationToken);
+            var shortUrl = $"{options.Value.BaseUrl.TrimEnd('/')}/{shortCode}";
+            int totalClicksForUrl = clicksOverTime.Sum(c => c.TotalClicksForDate);
+            var response = new UrlAnalyticsResponse
+            {
+                LongUrl = urlRecord.LongUrl,
+                ShortUrl = shortUrl,
+                TotalClicksForUrl = totalClicksForUrl,
+                ReferrersInfo = referrersInfo,
+                ClicksOverTime = clicksOverTime
+            };
+            return response;
+        }
+
+        public async Task<string?> ResolveAsync(RedirectRequest request, CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(request.ShortCode, nameof(request.ShortCode));
+            Url? urlRecord = await urlRepository.GetUrlByShortCodeAsync(request.ShortCode, cancellationToken);
+            if(urlRecord != null)
+            {
+                Analytic urlAnalytic = new Analytic
+                {
+                    UrlId = urlRecord.Id,
+                    Referrer = request.Referrer,
+                    UserAgent = request.UserAgent,
+                    ClickedAt = DateTime.UtcNow
+                };
+                await urlRepository.AddAnalyticsAsync(urlAnalytic, cancellationToken);
+            }
+            
             return urlRecord?.LongUrl;
         }
     }
