@@ -10,6 +10,5 @@ namespace URLShortener.Application.DTOs
         [EmailAddress]
         public required string EmailId { get; set; }
         public required string Password { get; set; }
-        public DateTime CreatedAt { get; set; }
     }
 }
