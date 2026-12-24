@@ -19,6 +19,15 @@ namespace URLShortener.Api
             // Add services to the container.
 
             builder.Services.AddControllers();
+            builder.Services.AddCors(options =>
+            {
+                options.AddPolicy("DevelopmentCorsPolicy", policy =>
+                {
+                    policy.AllowAnyOrigin()
+                        .AllowAnyHeader()
+                        .AllowAnyMethod();
+                });
+            });
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
             var workerIdRaw = builder.Configuration["WORKER_ID"] ?? throw new InvalidOperationException("WORKER_ID is not set.");
@@ -28,8 +37,13 @@ namespace URLShortener.Api
             var epoch = new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero);
 
             builder.Services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(workerId, epoch));
+            builder.Services.AddSingleton<ITokenGenerator, JwtTokenGenerator>();
+            builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+
             builder.Services.AddScoped<IUrlService, UrlService>();
             builder.Services.AddScoped<IUrlRepository, UrlRepository>();
+            builder.Services.AddScoped<IUserRepository, UserRepository>();
+            builder.Services.AddScoped<IAuthService, AuthService>();
             // Configure Base Address
             builder.Services.Configure<ShortUrlOptions>(builder.Configuration.GetSection("ShortUrl"));
             builder.Services.AddDbContext<AppDbContext>(options =>
@@ -48,6 +62,8 @@ namespace URLShortener.Api
             }
 
             app.UseHttpsRedirection();
+
+            app.UseCors("DevelopmentCorsPolicy");
 
             app.UseAuthorization();
 
