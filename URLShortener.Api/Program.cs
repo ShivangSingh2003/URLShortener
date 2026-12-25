@@ -52,7 +52,10 @@ namespace URLShortener.Api
             builder.Services.Configure<ShortUrlOptions>(builder.Configuration.GetSection("ShortUrl"));
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer();
-            builder.Services.ConfigureOptions<JwtOptionsSetup>();
+            builder.Services.AddOptions<JwtOptions>()
+                            .Bind(builder.Configuration.GetSection("Jwt"))
+                            .ValidateDataAnnotations()
+                            .ValidateOnStart();
             builder.Services.ConfigureOptions<JwtBearerOptionsSetup>();
 
             builder.Services.AddDbContext<AppDbContext>(options =>
