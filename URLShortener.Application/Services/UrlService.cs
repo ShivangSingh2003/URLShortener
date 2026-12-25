@@ -7,7 +7,7 @@ namespace URLShortener.Application.Services
 {
     public class UrlService(IIdGenerator idGenerator, IUrlRepository urlRepository, IOptions<ShortUrlOptions> options) : IUrlService
     {
-        public async Task<CreateShortUrlResponse> CreateAsync(CreateShortUrlRequest request, CancellationToken cancellationToken = default)
+        public async Task<CreateShortUrlResponse> CreateAsync(CreateShortUrlRequest request, int? userId, CancellationToken cancellationToken = default)
         {
             if(request == null)
             {
@@ -28,7 +28,8 @@ namespace URLShortener.Application.Services
                 Id = uniqueId,
                 LongUrl = longUrl,
                 ShortCode = shortCode,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                UserId = userId
             };
 
             await urlRepository.AddShortUrlAsync(urlData, cancellationToken);

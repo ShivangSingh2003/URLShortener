@@ -1,9 +1,13 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Primitives;
+using System.Numerics;
+using System.Security.Claims;
 using URLShortener.Application.DTOs;
 using URLShortener.Application.Exceptions;
 using URLShortener.Application.Interfaces;
+using URLShortener.Domain.Models;
 
 namespace URLShortener.Api.Controllers
 {
@@ -13,16 +17,32 @@ namespace URLShortener.Api.Controllers
         [HttpPost("api/urls")]
         public async Task<ActionResult<CreateShortUrlResponse>> CreateShortUrl(CreateShortUrlRequest request, CancellationToken cancellationToken)
         {
+            if(!StringValues.IsNullOrEmpty(Request.Headers.Authorization) && User.Identity?.IsAuthenticated != true) //invalid token
+            {
+                return Unauthorized("Invalid or expired token.");
+            }
             try
             {
-                var response = await urlService.CreateAsync(request, cancellationToken);
-                return Created(response.ShortUrl, response);
+                int? userId = null;
+                if (User.Identity?.IsAuthenticated == true)
+                {
+                    var claim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+                    if (int.TryParse(claim, out int id))
+                    {
+                        userId = id;
+                    }
+                    else
+                    {
+                        return Unauthorized("Invalid or expired token.");
+                    }
+                }
+                var response = await urlService.CreateAsync(request, userId, cancellationToken);
+                return Created(response.ShortUrl, response);   
             }
             catch(InvalidUrlException e)
             {
                 return BadRequest(e.Message);
-            }
-            
+            }   
         }
 
         [HttpGet("{shortCode}")]
