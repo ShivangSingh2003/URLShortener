@@ -63,16 +63,26 @@ namespace URLShortener.Api.Controllers
             }
             return Redirect(longUrl);
         }
+
         [Authorize]
         [HttpGet("api/{shortCode}/analytics")]
         public async Task<IActionResult> GetUrlAnalytics(string shortCode, CancellationToken cancellationToken)
         {
-            var urlAnalytics = await urlService.GetUrlAnalyticsAsync(shortCode, cancellationToken);
-            if (urlAnalytics == null)
+            var claim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            if (!int.TryParse(claim, out int userId))
             {
-                return NotFound();
+                return Unauthorized("Invalid or expired token.");
             }
-            return Ok(urlAnalytics);
+            else
+            {
+                var urlAnalytics = await urlService.GetUrlAnalyticsAsync(shortCode, userId, cancellationToken);
+                if (urlAnalytics == null)
+                {
+                    return NotFound();
+                }
+                return Ok(urlAnalytics);
+            }  
         }
+
     }
 }

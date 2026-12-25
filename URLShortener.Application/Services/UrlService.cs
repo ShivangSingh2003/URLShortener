@@ -44,10 +44,10 @@ namespace URLShortener.Application.Services
             return response;
         }
 
-        public async Task<UrlAnalyticsResponse?> GetUrlAnalyticsAsync(string shortCode, CancellationToken cancellationToken = default)
+        public async Task<UrlAnalyticsResponse?> GetUrlAnalyticsAsync(string shortCode, int userId, CancellationToken cancellationToken = default)
         {
             var urlRecord = await urlRepository.GetUrlByShortCodeAsync(shortCode, cancellationToken);
-            if(urlRecord == null)
+            if(urlRecord == null || urlRecord.UserId != userId)
             {
                 return null;
             }
