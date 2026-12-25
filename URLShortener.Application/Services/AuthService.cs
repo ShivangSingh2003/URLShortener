@@ -12,7 +12,8 @@ namespace URLShortener.Application.Services
     {
         public async Task<bool> RegisterAsync(SignUpRequest signUpRequest, CancellationToken cancellationToken)
         {
-            bool isExistingUser = await userRepository.IsEmailRegisteredAsync(signUpRequest.EmailId, cancellationToken);
+            string normalizedEmailId = NormalizeEmail(signUpRequest.EmailId);
+            bool isExistingUser = await userRepository.IsEmailRegisteredAsync(normalizedEmailId, cancellationToken);
             if(isExistingUser)
             {
                 throw new InvalidRegistrationDetailsException("User with this email is already registered."); // User already exists
@@ -20,7 +21,7 @@ namespace URLShortener.Application.Services
             string hashedPassword = passwordHasher.HashUserPassword(signUpRequest.Password);
             User user = new User
             {
-                EmailId = signUpRequest.EmailId,
+                EmailId = normalizedEmailId,
                 PasswordHash = hashedPassword,
                 CreatedAt = DateTime.UtcNow
             };
@@ -30,7 +31,8 @@ namespace URLShortener.Application.Services
 
         public async Task<LoginResponse?> LoginAsync(LoginRequest loginRequest, CancellationToken cancellationToken)
         {
-            var user = await userRepository.GetUserByEmailAsync(loginRequest.EmailId, cancellationToken);
+            string normalizedEmailId = NormalizeEmail(loginRequest.EmailId);
+            var user = await userRepository.GetUserByEmailAsync(normalizedEmailId, cancellationToken);
             if(user == null)
             {
                 return null;
@@ -48,6 +50,8 @@ namespace URLShortener.Application.Services
             };
             return loginResponse;
         }
-        
+
+        private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
+
     }
 }
