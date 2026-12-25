@@ -7,6 +7,6 @@ namespace URLShortener.Application.DTOs
     public class LoginResponse
     {
         public required string Token { get; set; }
-        public required DateTime TokenExpiry { get; set; }
+        public DateTime? TokenExpiry { get; set; }
     }
 }

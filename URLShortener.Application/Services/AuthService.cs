@@ -40,11 +40,11 @@ namespace URLShortener.Application.Services
             {
                 return null;
             }
-            string token = tokenGenerator.GenerateToken(user);
+            string token = tokenGenerator.GenerateToken(user, out DateTime? expiry);
             var loginResponse = new LoginResponse
             {
                 Token = token,
-                TokenExpiry = DateTime.Now
+                TokenExpiry = expiry
             };
             return loginResponse;
         }

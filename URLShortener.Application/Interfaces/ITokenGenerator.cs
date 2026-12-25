@@ -7,6 +7,6 @@ namespace URLShortener.Application.Interfaces
 {
     public interface ITokenGenerator
     {
-        string GenerateToken(User user);
+        string GenerateToken(User user, out DateTime? tokeExpiry);
     }
 }

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using URLShortener.Application.DTOs;
 using URLShortener.Application.Exceptions;
@@ -42,7 +43,7 @@ namespace URLShortener.Api.Controllers
             }
             return Redirect(longUrl);
         }
-
+        [Authorize]
         [HttpGet("api/{shortCode}/analytics")]
         public async Task<IActionResult> GetUrlAnalytics(string shortCode, CancellationToken cancellationToken)
         {

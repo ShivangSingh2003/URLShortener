@@ -1,6 +1,8 @@
 
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using URLShortener.Api.OptionsSetup;
 using URLShortener.Application;
 using URLShortener.Application.Interfaces;
 using URLShortener.Application.Services;
@@ -30,6 +32,7 @@ namespace URLShortener.Api
             });
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
+
             var workerIdRaw = builder.Configuration["WORKER_ID"] ?? throw new InvalidOperationException("WORKER_ID is not set.");
             if (!int.TryParse(workerIdRaw, out var workerId))
                 throw new InvalidOperationException($"WORKER_ID '{workerIdRaw}' is not a number.");
@@ -44,13 +47,21 @@ namespace URLShortener.Api
             builder.Services.AddScoped<IUrlRepository, UrlRepository>();
             builder.Services.AddScoped<IUserRepository, UserRepository>();
             builder.Services.AddScoped<IAuthService, AuthService>();
+
             // Configure Base Address
             builder.Services.Configure<ShortUrlOptions>(builder.Configuration.GetSection("ShortUrl"));
+            builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                .AddJwtBearer();
+            builder.Services.ConfigureOptions<JwtOptionsSetup>();
+            builder.Services.ConfigureOptions<JwtBearerOptionsSetup>();
+
             builder.Services.AddDbContext<AppDbContext>(options =>
             {
                 var connectionString = builder.Configuration.GetConnectionString("postgres");
                 options.UseNpgsql(connectionString);
             });
+
+
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
@@ -65,6 +76,8 @@ namespace URLShortener.Api
 
             app.UseCors("DevelopmentCorsPolicy");
 
+
+            app.UseAuthentication();
             app.UseAuthorization();
 
 
