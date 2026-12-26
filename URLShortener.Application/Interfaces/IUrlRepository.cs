@@ -14,5 +14,6 @@ namespace URLShortener.Application.Interfaces
         Task<List<ReferrerAnalytics>> GetReferrerAnalyticsAsync(string shortCode, CancellationToken cancellationToken = default);
         Task<List<DateAnalytics>> GetDateAnalyticsAsync(string shortCode, CancellationToken cancellationToken = default);
         Task AddAnalyticsAsync(Analytic analytics, CancellationToken cancellationToken = default);
+        Task<List<Url>> GetUrlsByUserIdAsync(int userId, CancellationToken cancellationToken = default);
     }
 }

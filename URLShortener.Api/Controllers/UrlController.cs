@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Primitives;
 using System.Numerics;
@@ -82,6 +83,19 @@ namespace URLShortener.Api.Controllers
                 }
                 return Ok(urlAnalytics);
             }  
+        }
+
+        [Authorize]
+        [HttpGet("api/users/me/urls")]
+        public async Task<IActionResult> GetUserOwnedUrls(CancellationToken cancellationToken)
+        {
+            var claim = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+            if (!int.TryParse(claim, out int userId) || userId <= 0)
+            {
+                return Unauthorized("Invalid or expired token.");
+            }
+            var userOwnedUrls = await urlService.GetUserUrlsAsync(userId, cancellationToken);
+            return Ok(userOwnedUrls); 
         }
 
     }

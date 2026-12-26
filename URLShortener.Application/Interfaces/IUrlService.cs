@@ -11,5 +11,6 @@ namespace URLShortener.Application.Interfaces
         Task<CreateShortUrlResponse> CreateAsync(CreateShortUrlRequest request, int? userId, CancellationToken cancellationToken = default);
         Task<string?> ResolveAsync(RedirectRequest request, CancellationToken cancellationToken = default);
         Task<UrlAnalyticsResponse?> GetUrlAnalyticsAsync(string shortCode, int userId, CancellationToken cancellationToken = default);
+        Task<UserUrlsResponse> GetUserUrlsAsync(int userId, CancellationToken cancellationToken = default);
     }
 }

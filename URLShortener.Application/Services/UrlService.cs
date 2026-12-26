@@ -66,6 +66,30 @@ namespace URLShortener.Application.Services
             return response;
         }
 
+        public async Task<UserUrlsResponse> GetUserUrlsAsync(int userId, CancellationToken cancellationToken = default)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId, nameof(userId));
+            var urlList = await urlRepository.GetUrlsByUserIdAsync(userId, cancellationToken);
+
+            List<UrlInfo> userOwnedUrls = new List<UrlInfo>();
+            foreach (var url in urlList)
+            {
+                var urlInfo = new UrlInfo
+                {
+                    LongUrl = url.LongUrl,
+                    ShortUrl = $"{options.Value.BaseUrl.TrimEnd('/')}/{url.ShortCode}",
+                    ShortCode = url.ShortCode,
+                    CreatedAt = url.CreatedAt
+                };
+                userOwnedUrls.Add(urlInfo);
+            }
+            UserUrlsResponse userUrlsResponse = new UserUrlsResponse
+            {
+                UserOwnedUrls = userOwnedUrls
+            };
+            return userUrlsResponse;
+        }
+
         public async Task<string?> ResolveAsync(RedirectRequest request, CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrEmpty(request.ShortCode, nameof(request.ShortCode));

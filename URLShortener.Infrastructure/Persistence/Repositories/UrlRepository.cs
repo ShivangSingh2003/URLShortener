@@ -69,5 +69,14 @@ namespace URLShortener.Infrastructure.Persistence.Repositories
             await _context.Analytics.AddAsync(analytics, cancellationToken);
             await _context.SaveChangesAsync(cancellationToken);
         }
+
+        public async Task<List<Url>> GetUrlsByUserIdAsync(int userId, CancellationToken cancellationToken = default)
+        {
+            var userUrls = await _context.Urls.AsNoTracking().
+                Where(u => u.UserId == userId)
+                .OrderByDescending(u => u.CreatedAt)
+                .ToListAsync(cancellationToken);
+            return userUrls;
+        }
     }
 }
