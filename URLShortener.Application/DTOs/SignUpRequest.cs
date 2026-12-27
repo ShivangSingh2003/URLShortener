@@ -7,7 +7,7 @@ namespace URLShortener.Application.DTOs
 {
     public class SignUpRequest
     {
-        [EmailAddress]
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
         public required string EmailId { get; set; }
         public required string Password { get; set; }
     }

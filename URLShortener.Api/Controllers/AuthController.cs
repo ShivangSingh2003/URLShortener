@@ -18,7 +18,7 @@ namespace URLShortener.Api.Controllers
                 {
                     return BadRequest("Registration details in invalid format.");
                 }
-                return Ok("Registration successful.");
+                return StatusCode(StatusCodes.Status201Created);
 
             }
             catch(InvalidRegistrationDetailsException ex)
