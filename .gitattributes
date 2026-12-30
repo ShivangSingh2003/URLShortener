@@ -61,3 +61,8 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+###############################################################################
+# Exclude generated HTML load-test reports from GitHub language stats
+###############################################################################
+load-tests/reports/*.html linguist-generated
+load-tests/reports/**/*.html linguist-generated
