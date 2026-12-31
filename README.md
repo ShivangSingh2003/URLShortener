@@ -52,7 +52,7 @@ The redirect currently waits for the click to be saved before responding. This k
 ### 1. Clone
 
 ```bash
-git clone https://github.com/ShivangSingh2003/URLShortener.git
+git clone [https://github.com/ShivangSingh2003/URLShortener.git](https://github.com/ShivangSingh2003/URLShortener.git)
 cd URLShortener
 ```
 
@@ -125,20 +125,27 @@ dotnet test
 
 ## Load testing
 
-[k6](https://k6.io) scripts and reports are in `load-tests/`. They measure the redirect endpoint, which reads the link and writes one analytics row per request.
+[k6](https://k6.io) scripts are in `load-tests/scripts`, and full run notes are in `RESULTS.md`. Benchmarks target the redirect endpoint (`redirect.js`).
 
-Conditions: Release build; k6, the API and PostgreSQL on the same Windows machine; 1 minute per run. The numbers are useful for comparing changes, not as production capacity.
+Conditions: Release build; k6, the API, and PostgreSQL on the same local machine (29 and 31 December 2026); 60s per VU level. Treat these figures as relative comparisons, not production capacity.
 
-| Virtual users | Requests/sec (pool 100 → 80) | p95 latency (pool 100 → 80) | Failed requests (pool 100 → 80) |
+### Redirect throughput (60s per level, 0 failed requests)
+
+| VUs | Inline insert (pool 80) | Queue batch 500 | Queue batch 1000 |
 | --- | --- | --- | --- |
-| 10 | 5,069 → 5,054 | 3.3 ms → 3.1 ms | 0 → 0 |
-| 50 | 5,827 → 5,882 | 13.4 ms → 13.3 ms | 0 → 0 |
-| 100 | 1,343 → 5,920 | 136 ms → 26 ms | 35 → 0 |
-| 200 | 1,265 → 6,477 | 1.14 s → 43 ms | 39 → 0 |
+| 10 | 5,054 req/s (p95 3.14 ms) | 6,459 req/s (p95 2.95 ms) | 6,984 req/s (p95 2.58 ms) |
+| 50 | 5,883 req/s (p95 13.32 ms) | 7,722 req/s (p95 11.88 ms) | 7,612 req/s (p95 12.40 ms) |
+| 100 | 5,920 req/s (p95 25.75 ms) | 8,642 req/s (p95 19.41 ms) | 8,037 req/s (p95 21.74 ms) |
+| 200 | 6,477 req/s (p95 43.30 ms) | 8,486 req/s (p95 38.06 ms) | 8,205 req/s (p95 41.97 ms) |
 
-**Finding:** Npgsql's default pool (100) matched PostgreSQL's connection limit, while other clients such as pgAdmin also held connections. Under 100+ users, PostgreSQL refused connections (`53300: too many clients already`) and throughput collapsed. Capping the pool at 80 makes extra requests wait for a free connection instead. With several API instances, their pools combined must stay under the limit.
+### Key findings
 
-To run, with the API started using `dotnet run -c Release --project URLShortener.Api --launch-profile https`, go to the folder containing `redirect.js`:
+- **Connection pool fix:** Before tuning Npgsql (`Maximum Pool Size=80`, `Connection Idle Lifetime=60`), a 100 VU inline-insert run hit 1,225 req/s, p95 161.29 ms, and 29 failures (`53300: sorry, too many clients already`). Capping the pool eliminated failures and kept every click durable.
+- **Queue trade-off (10,000-slot in-memory buffer, drop-on-full):** Decoupling writes raised redirect throughput, but a single consumer wrote roughly 5,800–6,600 rows/s. Across the batch 500 full run (~1.88M redirects), 1,310,590 rows were saved (~30% dropped).
+- **Batch size 500 vs. 1000:** Full-run `req/s` differed by less than 9% at every VU level (no clear winner from single runs). In separate 100 VU timed runs, batch 1000 reduced unrecorded clicks from 69% to 80% saved (93,676 vs. 145,155 not saved), while increasing batch save time from ~84–86 ms to ~152–162 ms.
+- **Next step:** Multiple consumers (or durable spooling/batching) to close the gap between redirect arrival rate and DB write rate without dropping clicks.
+
+To run, with the API started using `dotnet run -c Release --project URLShortener.Api --launch-profile https`, go to `load-tests/scripts`:
 
 ```bash
 k6 run -e SHORT_CODE=<yourCode> -e VUS=50 redirect.js
