@@ -42,6 +42,9 @@ namespace URLShortener.Api
             builder.Services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(workerId, epoch));
             builder.Services.AddSingleton<ITokenGenerator, JwtTokenGenerator>();
             builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+            builder.Services.AddSingleton<IClickEventQueue, ChannelClickEventQueue>();
+            
+            builder.Services.AddHostedService<ClickEventWorker>();
 
             builder.Services.AddScoped<IUrlService, UrlService>();
             builder.Services.AddScoped<IUrlRepository, UrlRepository>();

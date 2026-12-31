@@ -5,7 +5,7 @@ using URLShortener.Application.Interfaces;
 using URLShortener.Domain.Models;
 namespace URLShortener.Application.Services
 {
-    public class UrlService(IIdGenerator idGenerator, IUrlRepository urlRepository, IOptions<ShortUrlOptions> options) : IUrlService
+    public class UrlService(IIdGenerator idGenerator, IClickEventQueue clickEventQueue, IUrlRepository urlRepository, IOptions<ShortUrlOptions> options) : IUrlService
     {
         public async Task<CreateShortUrlResponse> CreateAsync(CreateShortUrlRequest request, int? userId, CancellationToken cancellationToken = default)
         {
@@ -103,7 +103,7 @@ namespace URLShortener.Application.Services
                     UserAgent = request.UserAgent,
                     ClickedAt = DateTime.UtcNow
                 };
-                await urlRepository.AddAnalyticsAsync(urlAnalytic, cancellationToken);
+                clickEventQueue.TryEnqueue(urlAnalytic);
             }
             
             return urlRecord?.LongUrl;
