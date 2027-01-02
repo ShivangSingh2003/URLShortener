@@ -1,12 +1,15 @@
 # Redirect load test results
 
-All runs were done on 29 and 31 December 2026 with k6, against a local backend.
-The app and the load generator ran on the same machine, so treat the figures as
-relative comparisons, not production capacity. Scripts: `load-tests/scripts`.
+Runs were done on 29 and 31 December 2026 and 2 January 2027 with k6, against a
+local backend. The app and the load generator ran on the same machine, so treat
+the figures as relative comparisons, not production capacity. Scripts:
+`load-tests/scripts`.
 
 - **Build:** Release
 - **Database:** PostgreSQL
-- **Click queue (sections 3–6):** in-memory, 10,000 slots, drops clicks when full
+- **Click queue (sections 3–8):** in-memory, 10,000 slots, drops clicks when full
+- **Power:** battery power roughly halved throughput (section 8). The 2 January
+  runs state the power source; it was not recorded for December.
 
 ## Summary at 100 VUs (60s)
 
@@ -14,11 +17,13 @@ relative comparisons, not production capacity. Scripts: `load-tests/scripts`.
 |---|---|---|---|---|
 | Insert in request, before pool fix | 1,225 | 161.29 | 29 | not counted |
 | Insert in request, after pool fix | 5,920 | 25.75 | 0 | each successful redirect |
-| Queue, batch 500 (timed run) | 7,852 | 21.86 | not recorded | 69% |
+| Queue, batch 500, 1 consumer (31 Dec, timed run) | 7,852 | 21.86 | not recorded | 69% |
+| Queue, batch 500, 1 consumer (2 Jan, plugged in) | 9,927 | 16.85 | 0 | 71.5% (whole run) |
+| Queue, batch 500, 2 consumers (2 Jan, plugged in) | 8,178 | 20.22 | 0 | 100% (whole run) |
 
-The queue made redirects faster but no longer saves every click. The single
-consumer wrote about 5,800–6,000 rows/s, close to the request rate of the
-insert-in-request version.
+With one consumer, clicks arrived faster than they were saved and the excess was
+dropped. With two consumers, every click was saved, at the cost of some redirect
+throughput.
 
 ## 1. Click insert inside the request, before the pool fix
 
@@ -99,8 +104,76 @@ These are separate runs from the full runs in sections 4 and 5.
 The batch 500 run here did 7,852 req/s with p95 21.86 ms, with batch timing
 logs added. Each batch size has one timed run.
 
-## Open problem
+## 7. One vs two consumers, plugged in (2 January)
 
-At 100 VUs, clicks arrive faster than one consumer saves them. The queue fills
-and the excess is dropped. Doubling the batch size helped but did not close the
-gap. Next experiment: more than one consumer.
+Batch size 500, full run, 60s per level, Analytics table starting at 87 rows.
+
+### 1 consumer
+
+| VUs | Requests | req/s | med (ms) | avg (ms) | p90 (ms) | p95 (ms) | max (ms) | Failed |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 468,316 | 7,805.09 | 1.07 | 1.20 | 1.76 | 2.43 | 196.53 | 0 |
+| 50 | 593,469 | 9,890.68 | 4.28 | 4.96 | 6.93 | 9.01 | 870.52 | 0 |
+| 100 | 595,721 | 9,927.33 | 8.82 | 9.95 | 14.08 | 16.85 | 661.07 | 0 |
+| 200 | 592,824 | 9,878.60 | 18.08 | 20.09 | 28.08 | 33.35 | 460.75 | 0 |
+
+### 2 consumers
+
+| VUs | Requests | req/s | med (ms) | avg (ms) | p90 (ms) | p95 (ms) | max (ms) | Failed |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 440,367 | 7,339.23 | 1.08 | 1.28 | 2.01 | 2.65 | 203.62 | 0 |
+| 50 | 489,671 | 8,160.36 | 5.20 | 6.02 | 8.71 | 10.66 | 518.06 | 0 |
+| 100 | 490,802 | 8,178.36 | 10.65 | 12.11 | 17.04 | 20.22 | 1,330 | 0 |
+| 200 | 574,954 | 9,574.28 | 18.21 | 20.76 | 29.92 | 36.44 | 1,160 | 0 |
+
+### Clicks saved (whole run)
+
+| Consumers | Redirects | Rows saved | Not saved |
+|---|---|---|---|
+| 1 | 2,250,330 | 1,609,312 | 641,018 (28.5%) |
+| 2 | 1,995,794 | 1,995,794 | 0 |
+
+- With 2 consumers, req/s was lower at every level (-6.0% at 10 VUs, -17.5% at
+  50, -17.6% at 100, -3.1% at 200). Each configuration has one run.
+- Fewer redirects also means fewer clicks for the consumers to save, so "no
+  drops" applies to this load on this machine.
+- 1-consumer batch saves took about 70–80 ms early in the run and about 100 ms
+  later (4,800–6,000 rows/s). Table growth is a possible cause, not yet tested.
+
+## 8. Same comparison on battery power (2 January)
+
+Same setup as section 7. **Do not use these as a baseline.** They are kept
+because the two runs are comparable with each other.
+
+### 1 consumer
+
+| VUs | Requests | req/s | med (ms) | avg (ms) | p90 (ms) | p95 (ms) | max (ms) | Failed |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 232,884 | 3,881.20 | 1.91 | 2.42 | 3.55 | 4.89 | 273.46 | 0 |
+| 50 | 286,223 | 4,767.41 | 8.42 | 10.29 | 14.92 | 19.18 | 1,680 | 0 |
+| 100 | 257,899 | 4,295.73 | 19.20 | 23.00 | 34.10 | 43.78 | 1,920 | 0 |
+| 200 | 269,563 | 4,487.42 | 38.30 | 44.08 | 62.70 | 77.69 | 2,640 | 0 |
+
+### 2 consumers
+
+| VUs | Requests | req/s | med (ms) | avg (ms) | p90 (ms) | p95 (ms) | max (ms) | Failed |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 192,801 | 3,213.20 | 2.33 | 2.95 | 4.87 | 6.21 | 311.23 | 0 |
+| 50 | 241,344 | 4,007.37 | 10.19 | 12.20 | 17.30 | 21.33 | 2,310 | 0 |
+| 100 | 260,445 | 4,323.32 | 19.96 | 22.81 | 30.81 | 36.27 | 1,940 | 0 |
+| 200 | 278,328 | 4,637.24 | 37.79 | 42.74 | 61.91 | 73.62 | 2,120 | 0 |
+
+### Clicks saved and batch saves
+
+| Consumers | Redirects | Rows saved | Not saved | Save time per batch | Rows/s |
+|---|---|---|---|---|---|
+| 1 | 1,046,569 | 769,173 | 277,396 (26.5%) | about 192–202 ms | about 2,500–2,600 |
+| 2 | 972,918 | 964,242 | 8,676 (0.9%) | about 209–249 ms | about 2,000–2,400 per consumer |
+
+## Current setup and open items
+
+- `ClickEventWorker:ConsumerCount` (2) and `ClickEventWorker:BatchSize` (500)
+  are configurable.
+- Clicks still in the queue are lost if the process crashes. Draining the queue
+  on a normal shutdown is still to do.
+- Section 7, 2 consumers, is the baseline for the Redis cache work.
