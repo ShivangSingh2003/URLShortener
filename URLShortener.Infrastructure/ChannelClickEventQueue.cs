@@ -20,7 +20,7 @@ namespace URLShortener.Infrastructure
             var options = new BoundedChannelOptions(capacity)
             {
                 FullMode = BoundedChannelFullMode.Wait,
-                SingleReader = true,
+                SingleReader = false,
                 SingleWriter = false
             };
             _channel = Channel.CreateBounded<Analytic>(options);

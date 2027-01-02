@@ -1,18 +1,40 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileSystemGlobbing;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 using URLShortener.Application.Interfaces;
 
 namespace URLShortener.Infrastructure
 {
-    public class ClickEventWorker(IClickEventQueue clickEventQueue, IServiceScopeFactory serviceScopeFactory, ILogger<ClickEventWorker> logger) : BackgroundService
+    public class ClickEventWorker(IClickEventQueue clickEventQueue, IServiceScopeFactory serviceScopeFactory, IOptions<ClickEventWorkerOptions> options, ILogger<ClickEventWorker> logger) : BackgroundService
     {
-        private const int batchSize = 1000;
+        private readonly ClickEventWorkerOptions _options = options.Value;
         protected override async Task ExecuteAsync(CancellationToken cancellationToken)
+        {
+            logger.LogInformation(
+            "Starting {ConsumerCount} click consumers with batch size {BatchSize}",
+            _options.ConsumerCount, _options.BatchSize);
+
+            try
+            {
+                var consumers = Enumerable.Range(1, _options.ConsumerCount)
+                    .Select(id => ConsumeAsync(id, cancellationToken));
+
+                await Task.WhenAll(consumers);
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
+            {
+                logger.LogError(ex, "Failed to execute background task");
+            }
+        }
+
+        private async Task ConsumeAsync(int consumerId, CancellationToken cancellationToken)
         {
             int batches = 0;
             long rows = 0;
@@ -20,9 +42,9 @@ namespace URLShortener.Infrastructure
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                var clickEventBatch = await clickEventQueue.DequeueBatchAsync(batchSize, cancellationToken);
                 try
                 {
+                    var clickEventBatch = await clickEventQueue.DequeueBatchAsync(_options.BatchSize, cancellationToken);
                     long start = Stopwatch.GetTimestamp();
 
                     await using AsyncServiceScope scope = serviceScopeFactory.CreateAsyncScope();
@@ -35,8 +57,8 @@ namespace URLShortener.Infrastructure
                     if (++batches == 100)
                     {
                         logger.LogWarning(
-                            "Last 100 batches: avg size {AvgSize:F0}, avg save {AvgMs:F1} ms, {RowsPerSecond:F0} rows/s",
-                            rows / 100.0, totalMs / 100, rows / (totalMs / 1000));
+                            "Consumer Id : {ConsumerId}, Last 100 batches: avg size {AvgSize:F0}, avg save {AvgMs:F1} ms, {RowsPerSecond:F0} rows/s",
+                            consumerId, rows / 100.0, totalMs / 100, rows / (totalMs / 1000));
 
                         batches = 0;
                         rows = 0;
@@ -45,7 +67,7 @@ namespace URLShortener.Infrastructure
                 }
                 catch (Exception e) when (!(e is OperationCanceledException && cancellationToken.IsCancellationRequested))
                 {
-                    logger.LogError(e, "Failed to save a batch of {BatchSize} clicks", clickEventBatch.Count);
+                    logger.LogError(e, "Consumer Id : {ConsumerId}, Failed to process a batch", consumerId);
                 }
             }
         }

@@ -39,6 +39,13 @@ namespace URLShortener.Api
             //epoch time is set to 2026-12-19T00:00:00Z. 
             var epoch = new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero);
 
+            builder.Services.AddOptions<ClickEventWorkerOptions>()
+                            .Bind(builder.Configuration.GetSection(ClickEventWorkerOptions.SectionName))
+                            .ValidateDataAnnotations()
+                            .ValidateOnStart();
+
+            builder.Services.AddHostedService<ClickEventWorker>();
+
             builder.Services.AddSingleton<IIdGenerator>(new SnowflakeIdGenerator(workerId, epoch));
             builder.Services.AddSingleton<ITokenGenerator, JwtTokenGenerator>();
             builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
@@ -54,7 +61,7 @@ namespace URLShortener.Api
             // Configure Base Address
             builder.Services.Configure<ShortUrlOptions>(builder.Configuration.GetSection("ShortUrl"));
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                .AddJwtBearer();
+                            .AddJwtBearer();
             builder.Services.AddOptions<JwtOptions>()
                             .Bind(builder.Configuration.GetSection("Jwt"))
                             .ValidateDataAnnotations()
